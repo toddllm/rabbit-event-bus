@@ -1,0 +1,26 @@
+# NATS data directories
+/data/
+*.log
+
+# Docker volumes
+.dockerignore
+
+# IDE files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Environment variables
+.env
+.env.local
+
+# Monitoring data
+prometheus-data/
+grafana-data/
+
+# Temporary files
+/tmp/
+*.tmp

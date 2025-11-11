@@ -1,0 +1,132 @@
+version: '3.8'
+
+services:
+  # NATS Node 1 (Primary)
+  nats1:
+    image: nats:2.10-alpine
+    container_name: rabbit-nats-1
+    ports:
+      - "4222:4222"    # Client connections
+      - "8222:8222"    # HTTP monitoring
+      - "6222:6222"    # Cluster routing
+    volumes:
+      - ./nats-server.conf:/etc/nats/nats-server.conf:ro
+      - nats1-data:/data
+      - nats1-logs:/var/log/nats
+    command: ["-c", "/etc/nats/nats-server.conf", "--jetstream"]
+    networks:
+      - rabbit-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--tries=1", "--spider", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # NATS Node 2 (Cluster member)
+  nats2:
+    image: nats:2.10-alpine
+    container_name: rabbit-nats-2
+    ports:
+      - "4223:4222"
+      - "8223:8222"
+      - "6223:6222"
+    volumes:
+      - ./nats-server.conf:/etc/nats/nats-server.conf:ro
+      - nats2-data:/data
+      - nats2-logs:/var/log/nats
+    command: ["-c", "/etc/nats/nats-server.conf", "--jetstream"]
+    networks:
+      - rabbit-network
+    restart: unless-stopped
+    depends_on:
+      - nats1
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--tries=1", "--spider", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # NATS Node 3 (Cluster member)
+  nats3:
+    image: nats:2.10-alpine
+    container_name: rabbit-nats-3
+    ports:
+      - "4224:4222"
+      - "8224:8222"
+      - "6224:6222"
+    volumes:
+      - ./nats-server.conf:/etc/nats/nats-server.conf:ro
+      - nats3-data:/data
+      - nats3-logs:/var/log/nats
+    command: ["-c", "/etc/nats/nats-server.conf", "--jetstream"]
+    networks:
+      - rabbit-network
+    restart: unless-stopped
+    depends_on:
+      - nats1
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--tries=1", "--spider", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Prometheus for monitoring (optional)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: rabbit-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    networks:
+      - rabbit-network
+    restart: unless-stopped
+
+  # Grafana for visualization (optional)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: rabbit-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - rabbit-network
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+
+volumes:
+  nats1-data:
+    driver: local
+  nats2-data:
+    driver: local
+  nats3-data:
+    driver: local
+  nats1-logs:
+    driver: local
+  nats2-logs:
+    driver: local
+  nats3-logs:
+    driver: local
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local
+
+networks:
+  rabbit-network:
+    driver: bridge

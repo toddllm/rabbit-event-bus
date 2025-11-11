@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'rabbit-game'
+    environment: 'development'
+
+scrape_configs:
+  # NATS Server Monitoring
+  - job_name: 'nats-server'
+    static_configs:
+      - targets:
+        - 'nats1:8222'
+        - 'nats2:8222'
+        - 'nats3:8222'
+        labels:
+          service: 'nats'
+          cluster: 'rabbit-cluster'
+
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
